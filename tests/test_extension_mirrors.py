@@ -277,6 +277,8 @@ def test_extension_installer_never_writes_through_a_symlinked_checkout(tmp_path,
     of copying (or truncating) them through the link."""
     checkout = tmp_path / "checkout"
     shutil.copytree(ROOT / "extensions" / name, checkout / "extensions" / name)
+    (checkout / ".claude-plugin").mkdir()
+    (checkout / ".claude-plugin" / "plugin.json").write_text("{}\n", encoding="utf-8")
     home = tmp_path / "home"
     skills = home / ".claude" / "skills"
     (skills / "seo" / "extensions" / name).mkdir(parents=True)
@@ -295,3 +297,24 @@ def test_extension_installer_never_writes_through_a_symlinked_checkout(tmp_path,
     assert (src_skill / "SKILL.md").read_bytes() == before
     assert not (src_skill / "scripts").exists()
     assert "left as is" in proc.stdout
+
+
+@_NEEDS_BASH
+def test_extension_installer_writes_through_unrelated_symlinks(tmp_path):
+    """A symlinked ~/.claude/skills that is not a claude-seo checkout (dotfiles)
+    is an ordinary install location: the skill must still be written."""
+    dotfiles = tmp_path / "dotfiles" / "skills"
+    (dotfiles / "seo" / "extensions" / "profound").mkdir(parents=True)
+    (dotfiles / "seo" / "SKILL.md").write_text("core\n", encoding="utf-8")
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    (home / ".claude" / "skills").symlink_to(dotfiles)
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_ROOT", "CLAUDE_SEO_PROFILE_DIR")}
+    env["HOME"] = str(home)
+    proc = subprocess.run(
+        ["bash", str(ROOT / "extensions" / "profound" / "install.sh")],
+        input="test-key\n", text=True, capture_output=True, env=env, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (dotfiles / "seo-profound" / "SKILL.md").is_file()
+    assert "left as is" not in proc.stdout

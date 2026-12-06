@@ -219,9 +219,17 @@ main() {
             sed -e "s#\${CLAUDE_PLUGIN_ROOT}/skills/#${skills_root_esc}#g" "${doc}" > "${temp_doc}"
             mv "${temp_doc}" "${doc}"
         }
-        while IFS= read -r -d '' doc; do
-            rewrite_doc "${doc}"
-        done < <(find "${HOME}/.claude/skills" -path "${HOME}/.claude/skills/seo*" -type f -name '*.md' -print0)
+        # Only the skill directories this install created (named after the
+        # source tree), never someone else's seo-prefixed skill. The trailing
+        # slash makes find follow a symlinked skills directory.
+        for skill_src in "${SOURCE_DIR}/skills/"*/ "${SOURCE_DIR}/extensions/"*/skills/*/; do
+            [ -d "${skill_src}" ] || continue
+            skill_dst="${HOME}/.claude/skills/$(basename "${skill_src}")"
+            [ -d "${skill_dst}" ] || continue
+            while IFS= read -r -d '' doc; do
+                rewrite_doc "${doc}"
+            done < <(find "${skill_dst}/" -type f -name '*.md' -print0)
+        done
         for agent in "${SOURCE_DIR}/agents/"*.md "${SOURCE_DIR}/extensions/"*/agents/*.md; do
             [ -f "${agent}" ] || continue
             doc="${AGENT_DIR}/$(basename "${agent}")"

@@ -18,13 +18,18 @@ set -euo pipefail
 
 # Fork: ./install.sh run from a checkout symlinks skills and agents into it.
 # Copying through such a link would overwrite the checkout's own files (or
-# empty them, when source and destination are the same file), so a linked
-# destination is left alone: it is live and already resolves via uv.
+# empty them, when source and destination are the same file), so a
+# destination that resolves into a claude-seo checkout is left alone: it is
+# live and already resolves via uv. Other symlinks (a dotfiles-managed
+# ~/.claude, say) are written through as usual.
 _claude_seo_linked() {
-    local p="$1"
-    while [ "${p#"${HOME}/.claude/"}" != "${p}" ]; do
-        [ -L "${p}" ] && return 0
-        p="$(dirname "${p}")"
+    local real
+    real="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null)" || return 1
+    while [ -n "${real}" ] && [ "${real}" != "/" ]; do
+        if [ -f "${real}/.claude-plugin/plugin.json" ] && [ -d "${real}/extensions" ]; then
+            return 0
+        fi
+        real="$(dirname "${real}")"
     done
     return 1
 }

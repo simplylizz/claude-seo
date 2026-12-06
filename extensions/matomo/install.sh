@@ -11,13 +11,18 @@ set -euo pipefail
 
 # Fork: ./install.sh run from a checkout symlinks skills and agents into it.
 # Copying through such a link would overwrite the checkout's own files (or
-# empty them, when source and destination are the same file), so a linked
-# destination is left alone: it is live and already resolves via uv.
+# empty them, when source and destination are the same file), so a
+# destination that resolves into a claude-seo checkout is left alone: it is
+# live and already resolves via uv. Other symlinks (a dotfiles-managed
+# ~/.claude, say) are written through as usual.
 _claude_seo_linked() {
-    local p="$1"
-    while [ "${p#"${HOME}/.claude/"}" != "${p}" ]; do
-        [ -L "${p}" ] && return 0
-        p="$(dirname "${p}")"
+    local real
+    real="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1" 2>/dev/null)" || return 1
+    while [ -n "${real}" ] && [ "${real}" != "/" ]; do
+        if [ -f "${real}/.claude-plugin/plugin.json" ] && [ -d "${real}/extensions" ]; then
+            return 0
+        fi
+        real="$(dirname "${real}")"
     done
     return 1
 }
@@ -45,6 +50,7 @@ main() {
     echo "════════════════════════════════════════"
 
     command -v python3 >/dev/null 2>&1 || { echo "✗ Python 3 required."; exit 1; }
+    command -v uv >/dev/null 2>&1 || { echo "✗ uv required (https://docs.astral.sh/uv/)."; exit 1; }
     [ ! -d "${SKILL_DIR}/seo" ] && { echo "✗ claude-seo base not installed."; exit 1; }
 
     SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
@@ -58,7 +64,7 @@ main() {
     # addresses unless they are named in CLAUDE_SEO_LOCAL_TARGETS. Tell the
     # user now, with the exact host:port, rather than at the first failed call.
     if [ -f "${MATOMO_AUTH}" ]; then
-        HINT="$(python3 "${MATOMO_AUTH}" --local-target-hint "${MATOMO_URL}" 2>/dev/null || true)"
+        HINT="$(uv run --no-project --quiet "${MATOMO_AUTH}" --local-target-hint "${MATOMO_URL}" 2>/dev/null || true)"
         if [ -n "${HINT}" ]; then
             echo
             echo "! ${MATOMO_URL} is on a private address."
@@ -89,7 +95,9 @@ main() {
     # business in it. matomo_auth.py still falls back to the MATOMO_*
     # environment variables, which stays the right choice on a shared machine.
     [ -f "${MATOMO_AUTH}" ] || { echo "✗ ${MATOMO_AUTH} not found."; exit 1; }
-    CLAUDE_SEO_SECRET="${MATOMO_TOKEN}" python3 - "${MATOMO_AUTH}" "${MATOMO_URL}" "${MATOMO_SITE_ID}" <<'PY'
+    # matomo_auth imports requests: run with the deps its PEP 723 header declares.
+    CLAUDE_SEO_SECRET="${MATOMO_TOKEN}" uv run --no-project --quiet --with-requirements "${MATOMO_AUTH}" \
+        python - "${MATOMO_AUTH}" "${MATOMO_URL}" "${MATOMO_SITE_ID}" <<'PY'
 import importlib.util, os, sys
 
 # PowerShell 5.1 drops an empty string argument to a native command, so the

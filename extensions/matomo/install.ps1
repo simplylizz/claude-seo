@@ -2,6 +2,9 @@ $ErrorActionPreference = "Stop"
 function Resolve-Python {
     $candidates = @()
     if ($env:CLAUDE_SEO_PYTHON) { $candidates += @{ Exe = $env:CLAUDE_SEO_PYTHON; Args = @() } }
+    # matomo_auth imports requests: prefer uv with the deps its PEP 723 header declares.
+    $AuthScript = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "scripts/matomo_auth.py"
+    $candidates += @{ Exe = 'uv'; Args = @('run', '--no-project', '--quiet', '--with-requirements', $AuthScript, 'python') }
     $candidates += @(
         @{ Exe = 'py'; Args = @('-3') },
         @{ Exe = 'python3'; Args = @() },
@@ -17,7 +20,7 @@ function Resolve-Python {
             }
         } catch { } finally { $ErrorActionPreference = "Stop" }
     }
-    throw "Python 3 required (tried CLAUDE_SEO_PYTHON, py -3, python3, python)."
+    throw "Python 3 required (tried CLAUDE_SEO_PYTHON, uv, py -3, python3, python)."
 }
 $PyCmd = Resolve-Python
 $SkillDir = Join-Path $HOME ".claude/skills"

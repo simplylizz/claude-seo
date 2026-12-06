@@ -10,7 +10,6 @@ install.sh                      merge=ours
 install.ps1                     merge=ours
 uninstall.sh                    merge=ours
 uninstall.ps1                   merge=ours
-CONTRIBUTORS.md                 merge=ours
 translations/**                 merge=ours
 
 *.sh text eol=lf

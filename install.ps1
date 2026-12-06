@@ -204,11 +204,22 @@ try {
     # Copied installs have no ${CLAUDE_PLUGIN_ROOT}. Cross-skill reference
     # paths are opened with the Read tool, which does not expand variables, so
     # rewrite ${CLAUDE_PLUGIN_ROOT}/skills/ to the absolute skills directory in
-    # the seo* skill files and seo-* agents this install copied.
+    # the skill directories and agents this install copied (named after the
+    # source tree), never in someone else's seo-prefixed skill.
     $SkillsRoot = (Join-Path $env:USERPROFILE ".claude/skills/").Replace('\', '/')
-    $Docs = @(Get-ChildItem -Path (Join-Path $env:USERPROFILE ".claude\skills") -Directory -Filter 'seo*' -ErrorAction SilentlyContinue |
-        ForEach-Object { Get-ChildItem -Path $_.FullName -Recurse -File -Filter '*.md' })
-    $Docs += @(Get-ChildItem -Path $AgentDir -File -Filter 'seo-*.md' -ErrorAction SilentlyContinue)
+    $Docs = @()
+    $SkillSources = @(Get-ChildItem -Path (Join-Path $TempDir "skills") -Directory -ErrorAction SilentlyContinue)
+    $SkillSources += @(Get-ChildItem -Path (Join-Path $TempDir "extensions\*\skills") -Directory -ErrorAction SilentlyContinue)
+    foreach ($Src in $SkillSources) {
+        $Dst = Join-Path (Join-Path $env:USERPROFILE ".claude\skills") $Src.Name
+        if (Test-Path $Dst) { $Docs += @(Get-ChildItem -Path $Dst -Recurse -File -Filter '*.md') }
+    }
+    $AgentSources = @(Get-ChildItem -Path (Join-Path $TempDir "agents") -File -Filter '*.md' -ErrorAction SilentlyContinue)
+    $AgentSources += @(Get-ChildItem -Path (Join-Path $TempDir "extensions\*\agents") -File -Filter '*.md' -ErrorAction SilentlyContinue)
+    foreach ($Src in $AgentSources) {
+        $Dst = Join-Path $AgentDir $Src.Name
+        if (Test-Path $Dst) { $Docs += @(Get-Item $Dst) }
+    }
     foreach ($Doc in $Docs) {
         $Raw = [System.IO.File]::ReadAllText($Doc.FullName)
         $New = $Raw.Replace('${CLAUDE_PLUGIN_ROOT}/skills/', $SkillsRoot)

@@ -364,13 +364,11 @@ function pythonCandidates() {
       args: [],
     });
   }
-  // The hook scripts are standard-library only. Prefer a uv-managed Python
-  // (this fork runs everything through uv); --no-project keeps uv from
-  // syncing whatever project the user's working directory belongs to. The
-  // plain interpreters stay as fallbacks so the security gate still runs
-  // where uv is missing.
+  // The hook scripts are standard-library only, so they never go through uv:
+  // `uv run` picks its interpreter from the working directory (a .venv or
+  // .python-version there), which would let an audited repository replace the
+  // interpreter that runs this security gate.
   candidates.push(
-    { label: "uv", exe: "uv", args: ["run", "--no-project", "--quiet", "python"] },
     { label: "py -3", exe: "py", args: ["-3"] },
     { label: "python3", exe: "python3", args: [] },
     { label: "python", exe: "python", args: [] },
@@ -475,7 +473,7 @@ function runPythonHook(hookScript, hookArgs, spawnOpts, failClosed = false) {
 
   console.error(
     `Claude SEO hook could not find Python ${MIN_PYTHON.join(".")} or newer. ` +
-      "Tried CLAUDE_SEO_PYTHON, uv, py -3, python3, python.",
+      "Tried CLAUDE_SEO_PYTHON, py -3, python3, python.",
   );
   process.exit(errorExitCode);
 }
