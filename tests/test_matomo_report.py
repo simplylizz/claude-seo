@@ -913,7 +913,7 @@ def test_installers_pass_credentials_through_env_not_source_or_argv():
     assert "$TokenPlain" not in _installer_ps1_writer()
     assert "$env:CLAUDE_SEO_SECRET = $TokenPlain" in ps1
     assert "@('-', $MatomoAuth, $MatomoUrl, $SiteId)" in ps1
-    assert 'CLAUDE_SEO_SECRET="${MATOMO_TOKEN}" python3 -' in sh
+    assert 'CLAUDE_SEO_SECRET="${MATOMO_TOKEN}" uv run --no-project --quiet --with-requirements' in sh
 
 
 def test_uninstall_removes_the_config_and_the_legacy_env_entry():
