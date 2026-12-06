@@ -4,6 +4,7 @@
 # dependencies = [
 #     "beautifulsoup4>=4.15.0,<5.0.0",
 #     "htmldate>=1.11.0,<2.0.0",
+#     "lxml>=6.1.3,<7.0.0",
 #     "lxml_html_clean>=0.4.5,<1.0.0",
 #     "playwright>=1.65.1,<2.0.0",
 #     "PySocks>=1.7.1,<2.0.0",

@@ -51,8 +51,9 @@ def test_standalone_extension_uses_uv_for_every_script():
 
 def test_standalone_installer_copies_scripts_beside_skill_file():
     installer = _text(EXTENSION / "install.sh")
-    assert 'mkdir -p "${SKILL_DIR}/scripts" "${SKILL_DIR}/references"' in installer
-    assert 'cp "${SOURCE_DIR}/scripts/"*.py "${SKILL_DIR}/scripts/"' in installer
+    # Fork: writes go through guards that skip destinations symlinked into a checkout.
+    assert '_put_dir "${SKILL_DIR}/scripts" "${SKILL_DIR}/references"' in installer
+    assert 'for f in "${SOURCE_DIR}/scripts/"*.py; do _put_cp "${f}" "${SKILL_DIR}/scripts/$(basename "${f}")"; done' in installer
     # Manual copies have no plugin root: the token is pinned to the install dir.
     assert "s#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g" in installer
 

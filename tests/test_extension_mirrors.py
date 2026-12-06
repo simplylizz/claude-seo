@@ -267,3 +267,31 @@ def test_image_gen_references_differ_only_where_documented():
     }
     unexpected = drifted - IMAGE_GEN_ALLOWED_DIFFERENCES
     assert not unexpected, f"undocumented image-gen reference drift: {sorted(unexpected)}"
+
+
+@_NEEDS_BASH
+@pytest.mark.parametrize("name", ["profound", "seranking"])
+def test_extension_installer_never_writes_through_a_symlinked_checkout(tmp_path, name):
+    """Fork: ./install.sh from a checkout symlinks skills into it. An extension
+    installer run afterwards must leave the checkout's files untouched instead
+    of copying (or truncating) them through the link."""
+    checkout = tmp_path / "checkout"
+    shutil.copytree(ROOT / "extensions" / name, checkout / "extensions" / name)
+    home = tmp_path / "home"
+    skills = home / ".claude" / "skills"
+    (skills / "seo" / "extensions" / name).mkdir(parents=True)
+    (skills / "seo" / "SKILL.md").write_text("core\n", encoding="utf-8")
+    src_skill = checkout / "extensions" / name / "skills" / f"seo-{name}"
+    (skills / f"seo-{name}").symlink_to(src_skill)
+    (skills / "seo" / "extensions" / name / "scripts").symlink_to(checkout / "extensions" / name / "scripts")
+    before = (src_skill / "SKILL.md").read_bytes()
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PLUGIN_ROOT", "CLAUDE_SEO_PROFILE_DIR")}
+    env["HOME"] = str(home)
+    proc = subprocess.run(
+        ["bash", str(checkout / "extensions" / name / "install.sh")],
+        input="test-key\n", text=True, capture_output=True, env=env, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert (src_skill / "SKILL.md").read_bytes() == before
+    assert not (src_skill / "scripts").exists()
+    assert "left as is" in proc.stdout

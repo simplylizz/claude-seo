@@ -1,6 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Fork: ./install.sh run from a checkout symlinks skills and agents into it.
+# Copying through such a link would overwrite the checkout's own files (or
+# empty them, when source and destination are the same file), so a linked
+# destination is left alone: it is live and already resolves via uv.
+_claude_seo_linked() {
+    local p="$1"
+    while [ "${p#"${HOME}/.claude/"}" != "${p}" ]; do
+        [ -L "${p}" ] && return 0
+        p="$(dirname "${p}")"
+    done
+    return 1
+}
+_put_dir() {
+    local d
+    for d in "$@"; do
+        _claude_seo_linked "${d}" || mkdir -p "${d}"
+    done
+}
+_put_sed() {  # src dst: copy with the plugin-root path pinned to the manual install
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' "$1" > "$2"
+}
+_put_cp() {  # src dst
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    cp "$1" "$2"
+}
+
 # DataForSEO Extension Installer for Claude SEO
 # Wraps everything in main() to prevent partial execution on network failure
 
@@ -98,19 +125,17 @@ main() {
     # Install skill
     echo ""
     echo "→ Installing DataForSEO skill..."
-    mkdir -p "${SKILL_DIR}"
-    sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' \
-        "${SOURCE_DIR}/skills/seo-dataforseo/SKILL.md" > "${SKILL_DIR}/SKILL.md"
+    _put_dir "${SKILL_DIR}"
+    _put_sed "${SOURCE_DIR}/skills/seo-dataforseo/SKILL.md" "${SKILL_DIR}/SKILL.md"
 
     # Install agent
     echo "→ Installing DataForSEO agent..."
-    mkdir -p "${AGENT_DIR}"
-    sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' \
-        "${SOURCE_DIR}/agents/seo-dataforseo.md" > "${AGENT_DIR}/seo-dataforseo.md"
+    _put_dir "${AGENT_DIR}"
+    _put_sed "${SOURCE_DIR}/agents/seo-dataforseo.md" "${AGENT_DIR}/seo-dataforseo.md"
 
     # Install field config
     echo "→ Installing field config..."
-    cp "${SOURCE_DIR}/field-config.json" "${SEO_SKILL_DIR}/dataforseo-field-config.json"
+    _put_cp "${SOURCE_DIR}/field-config.json" "${SEO_SKILL_DIR}/dataforseo-field-config.json"
 
     # Merge MCP config into ~/.claude.json
     echo "→ Configuring MCP server..."

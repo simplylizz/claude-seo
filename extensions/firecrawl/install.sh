@@ -1,6 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Fork: ./install.sh run from a checkout symlinks skills and agents into it.
+# Copying through such a link would overwrite the checkout's own files (or
+# empty them, when source and destination are the same file), so a linked
+# destination is left alone: it is live and already resolves via uv.
+_claude_seo_linked() {
+    local p="$1"
+    while [ "${p#"${HOME}/.claude/"}" != "${p}" ]; do
+        [ -L "${p}" ] && return 0
+        p="$(dirname "${p}")"
+    done
+    return 1
+}
+_put_dir() {
+    local d
+    for d in "$@"; do
+        _claude_seo_linked "${d}" || mkdir -p "${d}"
+    done
+}
+_put_sed() {  # src dst: copy with the plugin-root path pinned to the manual install
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' "$1" > "$2"
+}
+_put_cp() {  # src dst
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    cp "$1" "$2"
+}
+
 # Firecrawl Extension Installer for Claude SEO
 # Wraps everything in main() to prevent partial execution on network failure
 
@@ -80,8 +107,8 @@ main() {
     # Install skill
     echo ""
     echo "-> Installing Firecrawl skill..."
-    mkdir -p "${SKILL_DIR}"
-    cp "${SOURCE_DIR}/skills/seo-firecrawl/SKILL.md" "${SKILL_DIR}/SKILL.md"
+    _put_dir "${SKILL_DIR}"
+    _put_cp "${SOURCE_DIR}/skills/seo-firecrawl/SKILL.md" "${SKILL_DIR}/SKILL.md"
 
     # Merge MCP config into ~/.claude.json
     echo "-> Configuring MCP server..."

@@ -1,6 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Fork: ./install.sh run from a checkout symlinks skills and agents into it.
+# Copying through such a link would overwrite the checkout's own files (or
+# empty them, when source and destination are the same file), so a linked
+# destination is left alone: it is live and already resolves via uv.
+_claude_seo_linked() {
+    local p="$1"
+    while [ "${p#"${HOME}/.claude/"}" != "${p}" ]; do
+        [ -L "${p}" ] && return 0
+        p="$(dirname "${p}")"
+    done
+    return 1
+}
+_put_dir() {
+    local d
+    for d in "$@"; do
+        _claude_seo_linked "${d}" || mkdir -p "${d}"
+    done
+}
+_put_sed() {  # src dst: copy with the plugin-root path pinned to the manual install
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' "$1" > "$2"
+}
+_put_cp() {  # src dst
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    cp "$1" "$2"
+}
+
 # Banana Image Generation Extension Installer for Claude SEO
 # Wraps everything in main() to prevent partial execution on network failure
 
@@ -147,25 +174,26 @@ PY
     # Install skill
     echo ""
     echo "→ Installing seo-image-gen skill..."
-    mkdir -p "${SKILL_DIR}"
-    cp "${SOURCE_DIR}/skills/seo-image-gen/SKILL.md" "${SKILL_DIR}/SKILL.md"
+    _put_dir "${SKILL_DIR}"
+    _put_cp "${SOURCE_DIR}/skills/seo-image-gen/SKILL.md" "${SKILL_DIR}/SKILL.md"
 
     # Install agent
     echo "→ Installing seo-image-gen agent..."
-    mkdir -p "${AGENT_DIR}"
-    cp "${SOURCE_DIR}/agents/seo-image-gen.md" "${AGENT_DIR}/seo-image-gen.md"
+    _put_dir "${AGENT_DIR}"
+    _put_cp "${SOURCE_DIR}/agents/seo-image-gen.md" "${AGENT_DIR}/seo-image-gen.md"
 
     # Copy scripts and references to skill directory for ${CLAUDE_SKILL_DIR} resolution
     echo "→ Installing scripts and references..."
-    mkdir -p "${SKILL_DIR}/scripts" "${SKILL_DIR}/references"
-    cp "${SOURCE_DIR}/scripts/"*.py "${SKILL_DIR}/scripts/"
-    cp "${SOURCE_DIR}/references/"*.md "${SKILL_DIR}/references/"
+    _put_dir "${SKILL_DIR}/scripts" "${SKILL_DIR}/references"
+    for f in "${SOURCE_DIR}/scripts/"*.py; do _put_cp "${f}" "${SKILL_DIR}/scripts/$(basename "${f}")"; done
+    for f in "${SOURCE_DIR}/references/"*.md; do _put_cp "${f}" "${SKILL_DIR}/references/$(basename "${f}")"; done
 
     # Rewrite only files copied by this extension install. Manual installs have
     # no ${CLAUDE_PLUGIN_ROOT}, so the canonical plugin-root token becomes the
     # absolute installed path. The substitution is idempotent.
     for installed_doc in "${SKILL_DIR}/SKILL.md" "${SKILL_DIR}/references/"*.md "${AGENT_DIR}/seo-image-gen.md"; do
         [ -f "${installed_doc}" ] || continue
+        _claude_seo_linked "${installed_doc}" && continue
         temp_doc="${installed_doc}.claude-seo-tmp"
         sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' \
             "${installed_doc}" > "${temp_doc}"

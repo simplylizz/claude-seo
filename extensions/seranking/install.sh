@@ -19,6 +19,33 @@
 # Prereq: SE Ranking API key. Get one at https://seranking.com/api
 set -euo pipefail
 
+# Fork: ./install.sh run from a checkout symlinks skills and agents into it.
+# Copying through such a link would overwrite the checkout's own files (or
+# empty them, when source and destination are the same file), so a linked
+# destination is left alone: it is live and already resolves via uv.
+_claude_seo_linked() {
+    local p="$1"
+    while [ "${p#"${HOME}/.claude/"}" != "${p}" ]; do
+        [ -L "${p}" ] && return 0
+        p="$(dirname "${p}")"
+    done
+    return 1
+}
+_put_dir() {
+    local d
+    for d in "$@"; do
+        _claude_seo_linked "${d}" || mkdir -p "${d}"
+    done
+}
+_put_sed() {  # src dst: copy with the plugin-root path pinned to the manual install
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' "$1" > "$2"
+}
+_put_cp() {  # src dst
+    if _claude_seo_linked "$2"; then echo "✓ Linked to a checkout, left as is: $2"; return 0; fi
+    cp "$1" "$2"
+}
+
 main() {
     SKILL_DIR="${HOME}/.claude/skills"
     CONFIG_DIR="${CLAUDE_SEO_PROFILE_DIR:-${HOME}/.config/claude-seo}"
@@ -89,20 +116,19 @@ PY
         # no ${CLAUDE_PLUGIN_ROOT}, so the plugin-root token becomes the absolute
         # manual-install path. In a basic regular expression "$" is literal
         # unless it ends the expression, so the token needs no escaping.
-        mkdir -p "${SKILL_DIR}/seo-seranking/scripts"
-        mkdir -p "${SKILL_DIR}/seo/extensions/seranking/scripts"
-        sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' \
-            "${SOURCE_DIR}/skills/seo-seranking/SKILL.md" > "${SKILL_DIR}/seo-seranking/SKILL.md"
-        cp "${SOURCE_DIR}/scripts/seranking_auth.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_auth.py"
-        cp "${SOURCE_DIR}/scripts/seranking_api.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_api.py"
-        cp "${SOURCE_DIR}/scripts/seranking_auth.py" "${SKILL_DIR}/seo/extensions/seranking/scripts/seranking_auth.py"
-        cp "${SOURCE_DIR}/scripts/seranking_api.py" "${SKILL_DIR}/seo/extensions/seranking/scripts/seranking_api.py"
+        _put_dir "${SKILL_DIR}/seo-seranking/scripts"
+        _put_dir "${SKILL_DIR}/seo/extensions/seranking/scripts"
+        _put_sed "${SOURCE_DIR}/skills/seo-seranking/SKILL.md" "${SKILL_DIR}/seo-seranking/SKILL.md"
+        _put_cp "${SOURCE_DIR}/scripts/seranking_auth.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_auth.py"
+        _put_cp "${SOURCE_DIR}/scripts/seranking_api.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_api.py"
+        _put_cp "${SOURCE_DIR}/scripts/seranking_auth.py" "${SKILL_DIR}/seo/extensions/seranking/scripts/seranking_auth.py"
+        _put_cp "${SOURCE_DIR}/scripts/seranking_api.py" "${SKILL_DIR}/seo/extensions/seranking/scripts/seranking_api.py"
         echo "✓ Installed skill: ${SKILL_DIR}/seo-seranking/SKILL.md"
     elif [ ! -f "${PLUGIN_ROOT}/skills/seo-seranking/SKILL.md" ]; then
         # Plugin discovery only loads <plugin_root>/skills/*/SKILL.md. Because
         # seo-seranking is not mirrored into top-level skills/, install a personal
         # skill copy with its plugin-root token rewritten to the detected plugin root.
-        mkdir -p "${SKILL_DIR}/seo-seranking/scripts"
+        _put_dir "${SKILL_DIR}/seo-seranking/scripts"
         python3 - "${SOURCE_DIR}/skills/seo-seranking/SKILL.md" "${SKILL_DIR}/seo-seranking/SKILL.md" "${PLUGIN_ROOT}" <<'PY'
 import sys
 src, dst, plugin_root = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -112,8 +138,8 @@ text = text.replace('${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}', plugin_ro
 with open(dst, "w", encoding="utf-8") as fh:
     fh.write(text)
 PY
-        cp "${SOURCE_DIR}/scripts/seranking_auth.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_auth.py"
-        cp "${SOURCE_DIR}/scripts/seranking_api.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_api.py"
+        _put_cp "${SOURCE_DIR}/scripts/seranking_auth.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_auth.py"
+        _put_cp "${SOURCE_DIR}/scripts/seranking_api.py" "${SKILL_DIR}/seo-seranking/scripts/seranking_api.py"
         echo "✓ Installed skill: ${SKILL_DIR}/seo-seranking/SKILL.md"
     fi
 
