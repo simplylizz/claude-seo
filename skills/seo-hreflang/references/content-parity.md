@@ -3,7 +3,7 @@
 Load this reference when auditing content parity across language versions of a site.
 Content parity ensures all language versions provide equivalent value and SEO signals.
 
-Original concept: Chris Muller (Pro Hub Challenge)
+Original concept: Chris Muller
 
 ## Content Parity Matrix
 

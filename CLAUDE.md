@@ -292,13 +292,3 @@ removal (no paid-community links, no community-integration listings).
   new script a PEP 723 header (its transitive third-party imports), and drop
   any managed-runtime or `pip`/`requirements.txt` instructions.
 - Remove paid-community promo and community-integration listings.
-
-## Release Blog Post
-
-After cutting a new release (git tag + `gh release create`), run:
-
-```
-/release-blog
-```
-
-This generates a blog post on https://claude-seo.md/blog/, handles cover image generation, SEO metadata, FAQ schema, internal linking, sitemap/llms.txt updates, Vercel deployment, and Google indexing.

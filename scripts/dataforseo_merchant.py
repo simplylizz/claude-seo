@@ -19,7 +19,7 @@ Usage:
 Environment: DATAFORSEO_USERNAME, DATAFORSEO_PASSWORD
 Output: JSON with normalized product data.
 
-Original concept: Matej Marjanovic (Pro Hub Challenge)
+Original concept: Matej Marjanovic
 """
 
 import argparse

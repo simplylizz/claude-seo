@@ -11,7 +11,7 @@ argument-hint: "baseline|compare|history <url>"
 license: MIT
 metadata:
   author: AgriciDaniel
-  original_author: "Dan Colta (Pro Hub Challenge)"
+  original_author: "Dan Colta"
   version: "2.7.1"
   category: seo
 ---

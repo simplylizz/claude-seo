@@ -9,7 +9,7 @@ maxTurns: 30
 tools: Read, Bash, Write, Glob, Grep
 ---
 
-<!-- Original concept: Dan Colta, SEO Drift Monitor (Pro Hub Challenge) -->
+<!-- Original concept: Dan Colta, SEO Drift Monitor -->
 
 You are an SEO drift analysis specialist. You detect regressions in on-page SEO
 elements by comparing current page state against stored baselines.

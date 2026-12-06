@@ -352,7 +352,7 @@ Generate `GEO-ANALYSIS.md` with:
    `ClaudeBot`, `Applebot-Extended`) and search citability (`OAI-SearchBot`,
    `Googlebot`, `PerplexityBot`, `Claude-SearchBot`, `Applebot`) are distinct
    findings and must never be merged into one line.
-5. **llms.txt Status** (present or missing; informational only, never a recommendation)
+5. **llms.txt Status** (present, missing, recommendations)
 6. **Off-Site Entity Consistency & Brand Mentions** (per `references/live-visibility-and-entity.md`): inspect `sameAs` targets and top brand-search profiles (GitHub, LinkedIn, YouTube, X, GBP, directories, podcasts, Wikipedia/Wikidata) for name-order splits, mismatched facts/counts, and profiles linking away from the canonical domain
 7. **Passage-Level Citability** (self-contained answer blocks identified; ~130-170 words is a heuristic, not a Google rule)
 8. **Server-Side Rendering Check** (JavaScript dependency analysis)
@@ -374,11 +374,12 @@ Generate `GEO-ANALYSIS.md` with:
 
 ## Medium Effort
 
-1. Add author bio with credentials + Wikipedia/LinkedIn links
-2. Ensure server-side rendering for key content
-3. Build entity presence on Reddit, YouTube
-4. Add comparison tables with data
-5. Implement FAQ sections (structured, not schema for commercial sites)
+1. Create `/llms.txt` file (optional: ignored by Google Search; may help other AI crawlers)
+2. Add author bio with credentials + Wikipedia/LinkedIn links
+3. Ensure server-side rendering for key content
+4. Build entity presence on Reddit, YouTube
+5. Add comparison tables with data
+6. Implement FAQ sections (structured, not schema for commercial sites)
 
 ## High Impact
 
@@ -398,6 +399,7 @@ If DataForSEO MCP tools are available, use `ai_optimization_chat_gpt_scraper` to
 |----------|--------|
 | URL unreachable (DNS failure, connection refused) | Report the error clearly. Do not guess site content. Suggest the user verify the URL and try again. |
 | AI crawlers blocked by robots.txt | Report exactly which crawlers are blocked and which are allowed. Provide specific robots.txt directives to add for enabling AI search visibility. |
+| No llms.txt found | Note the absence (optional file; Google Search ignores it) and provide a ready-to-use llms.txt template for non-Google AI crawlers. |
 | No structured data detected | Report the gap and provide specific schema recommendations (Article, Organization, Person) for improving AI discoverability. |
 
 ## FLOW Framework Integration

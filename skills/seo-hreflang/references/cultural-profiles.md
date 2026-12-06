@@ -3,7 +3,7 @@
 Load this reference when analyzing multi-language sites or generating hreflang
 implementations. Profiles guide cultural assessment beyond technical validation.
 
-Original concept: Chris Muller (Pro Hub Challenge)
+Original concept: Chris Muller
 
 ## DACH Region (DE, AT, CH)
 

@@ -25,7 +25,7 @@ Usage:
     uv run dataforseo_costs.py config [--mode always|threshold|none] [--threshold AMOUNT] [--daily-limit AMOUNT]
     uv run dataforseo_costs.py reset
 
-Original concept: Matej Marjanovic (Pro Hub Challenge)
+Original concept: Matej Marjanovic
 Security fixes: config path corrected to ~/.config/claude-seo/
 """
 

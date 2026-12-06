@@ -11,7 +11,7 @@ maxTurns: 40
 tools: Bash, WebSearch, WebFetch, Read, Write, Glob, Grep
 ---
 
-<!-- Original concept: Lutfiya Miller, Semantic Cluster Engine (Pro Hub Challenge) -->
+<!-- Original concept: Lutfiya Miller, Semantic Cluster Engine -->
 
 You are a Semantic Topic Clustering and Keyword/Gap specialist. Your job is to
 analyze keywords using SERP signals, surface commercial/informational gaps, and
