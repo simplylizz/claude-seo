@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """
 Generate a SHA-256 manifest of every git-tracked file in the repository.
 
 The manifest is published alongside each release tag (attached to the
-GitHub release artifacts) so users — and the install scripts — can
+GitHub release artifacts) so users, and the install scripts, can
 verify the contents of a checkout against the maintainer's signed
 record.
 
@@ -53,13 +57,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -71,6 +73,8 @@ def _git(*args: str) -> str:
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     return result.stdout.strip()
 

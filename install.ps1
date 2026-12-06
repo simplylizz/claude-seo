@@ -74,7 +74,7 @@ $RepoUrl = "https://github.com/simplylizz/claude-seo"
 # This default MUST be bumped on every release. CI guard
 # (tests/test_manifest_consistency.py) enforces this matches plugin.json.
 # Override: $env:CLAUDE_SEO_TAG = 'main'; .\install.ps1
-$RepoTag = if ($env:CLAUDE_SEO_TAG) { $env:CLAUDE_SEO_TAG } else { 'v2.0.0' }
+$RepoTag = if ($env:CLAUDE_SEO_TAG) { $env:CLAUDE_SEO_TAG } else { 'v2.7.1' }
 
 # Create directories
 New-Item -ItemType Directory -Force -Path $SkillDir | Out-Null
@@ -122,6 +122,14 @@ try {
         $SkillSchema = "$SkillDir\schema"
         New-Item -ItemType Directory -Force -Path $SkillSchema | Out-Null
         Copy-Item -Recurse -Force "$SchemaPath\*" $SkillSchema
+    }
+
+    # Copy deterministic data files consumed by bundled scripts
+    $DataPath = "$TempDir\data"
+    if (Test-Path $DataPath) {
+        $SkillData = "$SkillDir\data"
+        New-Item -ItemType Directory -Force -Path $SkillData | Out-Null
+        Copy-Item -Recurse -Force "$DataPath\*" $SkillData
     }
 
     # Copy reference docs
@@ -190,6 +198,22 @@ try {
                 New-Item -ItemType Directory -Force -Path $scriptTarget | Out-Null
                 Copy-Item -Recurse -Force "$extScripts\*" $scriptTarget
             }
+        }
+    }
+
+    # Copied installs have no ${CLAUDE_PLUGIN_ROOT}. Cross-skill reference
+    # paths are opened with the Read tool, which does not expand variables, so
+    # rewrite ${CLAUDE_PLUGIN_ROOT}/skills/ to the absolute skills directory in
+    # the seo* skill files and seo-* agents this install copied.
+    $SkillsRoot = (Join-Path $env:USERPROFILE ".claude/skills/").Replace('\', '/')
+    $Docs = @(Get-ChildItem -Path (Join-Path $env:USERPROFILE ".claude\skills") -Directory -Filter 'seo*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem -Path $_.FullName -Recurse -File -Filter '*.md' })
+    $Docs += @(Get-ChildItem -Path $AgentDir -File -Filter 'seo-*.md' -ErrorAction SilentlyContinue)
+    foreach ($Doc in $Docs) {
+        $Raw = [System.IO.File]::ReadAllText($Doc.FullName)
+        $New = $Raw.Replace('${CLAUDE_PLUGIN_ROOT}/skills/', $SkillsRoot)
+        if ($New -ne $Raw) {
+            [System.IO.File]::WriteAllText($Doc.FullName, $New, (New-Object System.Text.UTF8Encoding $false))
         }
     }
 

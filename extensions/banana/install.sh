@@ -8,7 +8,10 @@ main() {
     SKILL_DIR="${HOME}/.claude/skills/seo-image-gen"
     AGENT_DIR="${HOME}/.claude/agents"
     SEO_SKILL_DIR="${HOME}/.claude/skills/seo"
-    SETTINGS_FILE="${HOME}/.claude/settings.json"
+    # MCP servers live in ~/.claude.json (the file `claude mcp add` writes).
+    # NOT ~/.claude/settings.json - `mcpServers` is not a key Claude Code reads
+    # there, so entries written to settings.json silently never load.
+    MCP_CONFIG_FILE="${HOME}/.claude.json"
 
     echo "════════════════════════════════════════"
     echo "║  Banana Image Gen - SEO Extension    ║"
@@ -19,20 +22,22 @@ main() {
     # Check prerequisites
     if [ ! -d "${SEO_SKILL_DIR}" ]; then
         echo "✗ Claude SEO is not installed."
-        echo "  Install it first: curl -fsSL https://raw.githubusercontent.com/simplylizz/claude-seo/main/install.sh | bash"
+        echo "  Install it first:"
+        echo "    git clone --depth 1 https://github.com/simplylizz/claude-seo.git"
+        echo "    bash claude-seo/install.sh"
         exit 1
     fi
     echo "✓ Claude SEO detected"
 
     if ! command -v node >/dev/null 2>&1; then
         echo "✗ Node.js is required but not installed."
-        echo "  Install Node.js 20+: https://nodejs.org/"
+        echo "  Install Node.js 22+: https://nodejs.org/"
         exit 1
     fi
 
     NODE_VERSION=$(node -v | sed 's/v//' | cut -d. -f1)
-    if [ "${NODE_VERSION}" -lt 20 ]; then
-        echo "✗ Node.js 20+ required (found v${NODE_VERSION})."
+    if [ "${NODE_VERSION}" -lt 22 ]; then
+        echo "✗ Node.js 22+ required (found v${NODE_VERSION})."
         echo "  Update: https://nodejs.org/"
         exit 1
     fi
@@ -60,8 +65,8 @@ main() {
 
     # Check if nanobanana-mcp is already configured
     MCP_CONFIGURED=false
-    if [ -f "${SETTINGS_FILE}" ]; then
-        if python3 - "${SETTINGS_FILE}" <<'PY' 2>/dev/null; then
+    if [ -f "${MCP_CONFIG_FILE}" ]; then
+        if python3 - "${MCP_CONFIG_FILE}" <<'PY' 2>/dev/null; then
 import json, sys
 settings_path = sys.argv[1]
 with open(settings_path, 'r') as f:
@@ -72,7 +77,7 @@ else:
     sys.exit(1)
 PY
             MCP_CONFIGURED=true
-            echo "✓ nanobanana-mcp already configured in settings.json"
+            echo "✓ nanobanana-mcp already configured in ~/.claude.json"
         fi
     fi
 
@@ -92,19 +97,19 @@ PY
 
         # Configure MCP server
         echo "→ Configuring nanobanana-mcp server..."
-        # Credentials are passed as argv (never interpolated into the source string)
+        # Credentials travel in the environment (never argv, never interpolated into the source string)
         # and the settings file is written atomically with 0600 permissions.
-        python3 - "${SETTINGS_FILE}" "${GOOGLE_AI_API_KEY}" <<'PY'
+        CLAUDE_SEO_SECRET="${GOOGLE_AI_API_KEY}" python3 - "${MCP_CONFIG_FILE}" <<'PY'
 import json, os, sys, tempfile
 
-settings_path, api_key = sys.argv[1:3]
+settings_path, api_key = sys.argv[1], os.environ["CLAUDE_SEO_SECRET"]
 
 if os.path.exists(settings_path):
     try:
         with open(settings_path) as f:
             settings = json.load(f)
     except json.JSONDecodeError:
-        settings = {}
+        sys.exit(f"✗ {settings_path} is not valid JSON. Nothing was changed; fix it and rerun.")
 else:
     settings = {}
 
@@ -123,12 +128,14 @@ try:
         json.dump(settings, f, indent=2)
     os.chmod(tmp, 0o600)
     os.replace(tmp, settings_path)
-except Exception:
-    if os.path.exists(tmp):
+except BaseException:
+    try:
         os.unlink(tmp)
+    except OSError:
+        pass
     raise
 
-print('  ✓ nanobanana-mcp configured in settings.json')
+print('  ✓ nanobanana-mcp configured in ~/.claude.json')
 PY
         if [ $? -ne 0 ]; then
             echo "✗ Could not auto-configure MCP server."
@@ -153,6 +160,17 @@ PY
     mkdir -p "${SKILL_DIR}/scripts" "${SKILL_DIR}/references"
     cp "${SOURCE_DIR}/scripts/"*.py "${SKILL_DIR}/scripts/"
     cp "${SOURCE_DIR}/references/"*.md "${SKILL_DIR}/references/"
+
+    # Rewrite only files copied by this extension install. Manual installs have
+    # no ${CLAUDE_PLUGIN_ROOT}, so the canonical plugin-root token becomes the
+    # absolute installed path. The substitution is idempotent.
+    for installed_doc in "${SKILL_DIR}/SKILL.md" "${SKILL_DIR}/references/"*.md "${AGENT_DIR}/seo-image-gen.md"; do
+        [ -f "${installed_doc}" ] || continue
+        temp_doc="${installed_doc}.claude-seo-tmp"
+        sed -e 's#${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}#$HOME/.claude/skills/seo#g' \
+            "${installed_doc}" > "${temp_doc}"
+        mv "${temp_doc}" "${installed_doc}"
+    done
 
     # Pre-warm npm package without starting the MCP server binary.
     echo "→ Pre-downloading nanobanana-mcp..."

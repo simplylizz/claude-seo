@@ -12,7 +12,7 @@ main() {
     # This default MUST be bumped on every release. CI guard
     # (tests/test_manifest_consistency.py) enforces this matches plugin.json.
     # Override: CLAUDE_SEO_TAG=main bash install.sh
-    REPO_TAG="${CLAUDE_SEO_TAG:-v2.0.0}"
+    REPO_TAG="${CLAUDE_SEO_TAG:-v2.7.1}"
 
     echo "════════════════════════════════════════"
     echo "║   Claude SEO - Installer             ║"
@@ -126,6 +126,12 @@ main() {
         install_item "${SOURCE_DIR}/schema" "${SKILL_DIR}/schema"
     fi
 
+    # Install deterministic data files consumed by bundled scripts (e.g.
+    # seo_updates.py reads data/google-updates.json beside scripts/).
+    if [ -d "${SOURCE_DIR}/data" ]; then
+        install_item "${SOURCE_DIR}/data" "${SKILL_DIR}/data"
+    fi
+
     # Install reference docs
     if [ -d "${SOURCE_DIR}/pdf" ]; then
         install_item "${SOURCE_DIR}/pdf" "${SKILL_DIR}/pdf"
@@ -197,6 +203,29 @@ main() {
                     cp -rf "${ext_dir}scripts/"* "${SKILL_DIR}/extensions/${ext_name}/scripts/"
                 fi
             fi
+        done
+    fi
+
+    # Copied installs have no ${CLAUDE_PLUGIN_ROOT}. Script calls already fall
+    # back to ~/.claude/skills/seo via ${CLAUDE_PLUGIN_ROOT:-...}, but
+    # cross-skill reference paths are opened with the Read tool, which does not
+    # expand variables, so rewrite ${CLAUDE_PLUGIN_ROOT}/skills/ to the absolute
+    # skills directory in the files this install copied. Symlink installs point
+    # at the repo and are left untouched.
+    if [ -z "${LOCAL_REPO}" ]; then
+        skills_root_esc=$(printf '%s' "${HOME}/.claude/skills/" | sed 's/[#&\\]/\\&/g')
+        rewrite_doc() {
+            local doc="$1" temp_doc="$1.claude-seo-tmp"
+            sed -e "s#\${CLAUDE_PLUGIN_ROOT}/skills/#${skills_root_esc}#g" "${doc}" > "${temp_doc}"
+            mv "${temp_doc}" "${doc}"
+        }
+        while IFS= read -r -d '' doc; do
+            rewrite_doc "${doc}"
+        done < <(find "${HOME}/.claude/skills" -path "${HOME}/.claude/skills/seo*" -type f -name '*.md' -print0)
+        for agent in "${SOURCE_DIR}/agents/"*.md "${SOURCE_DIR}/extensions/"*/agents/*.md; do
+            [ -f "${agent}" ] || continue
+            doc="${AGENT_DIR}/$(basename "${agent}")"
+            [ -f "${doc}" ] && rewrite_doc "${doc}"
         done
     fi
 

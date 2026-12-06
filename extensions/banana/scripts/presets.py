@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Claude Banana - Brand/Style Presets
 
 Manage reusable brand and style presets for consistent image generation.

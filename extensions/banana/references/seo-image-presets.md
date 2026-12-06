@@ -123,7 +123,7 @@ preset format (see `references/presets.md` for schema details).
 
 Users can create their own presets:
 ```bash
-uv run ~/.claude/skills/seo-image-gen/scripts/presets.py create my-brand
+uv run "${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills/seo}/extensions/banana/scripts/presets.py" create my-brand
 ```
 
 This creates `~/.banana/presets/my-brand.json` with the full schema.

@@ -12,3 +12,9 @@ uninstall.sh                    merge=ours
 uninstall.ps1                   merge=ours
 CONTRIBUTORS.md                 merge=ours
 translations/**                 merge=ours
+
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary

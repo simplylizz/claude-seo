@@ -2,21 +2,22 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "requests>=2.32.4,<3.0.0",
-#     "urllib3>=2.6.3,<3.0.0",
+#     "PySocks>=1.7.1,<2.0.0",
+#     "requests>=2.34.2,<3.0.0",
+#     "urllib3>=2.8.0,<3.0.0",
 # ]
 # ///
 """
 LCP subparts breakdown via CrUX API.
 
-Since 2024 CrUX has exposed the four LCP sub-metrics:
+Since January 2025 CrUX has exposed the four LCP sub-metrics:
   - largest_contentful_paint_image_time_to_first_byte
   - largest_contentful_paint_image_resource_load_delay
   - largest_contentful_paint_image_resource_load_duration
   - largest_contentful_paint_image_element_render_delay
 
 These let you decompose a slow LCP into network, scheduling, fetch,
-and render phases — turning "your LCP is 4.2s" into "your TTFB is 1.1s
+and render phases: turning "your LCP is 4.2s" into "your TTFB is 1.1s
 and your render delay is 2.4s, fix server response and the image
 preload sequence". Per the gap analysis, this is the single most
 actionable upgrade to claude-seo's CWV reporting.
@@ -35,16 +36,14 @@ import argparse
 import json
 import os
 import sys
-
-import urllib.request
 import urllib.error
+import urllib.request
 
 _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
-from url_safety import URLSafetyError, validate_url_strict  # noqa: E402
 from google_auth import get_api_key, google_api_key_headers, redact_google_api_key  # noqa: E402
-
+from url_safety import URLSafetyError, validate_url_strict  # noqa: E402
 
 CRUX_ENDPOINT = "https://chromeuxreport.googleapis.com/v1/records:queryRecord"
 
@@ -200,7 +199,7 @@ def main() -> int:
         print("Subparts (p75 ms):")
         for k, v in result["subparts_p75_ms"].items():
             label = k.replace("largest_contentful_paint_image_", "")
-            print(f"  {label:35s} {v if v is not None else '—'}")
+            print(f"  {label:35s} {v if v is not None else 'n/a'}")
         if result["dominant_subparts"]:
             print("\nDominant subparts (>= 40% of LCP):")
             for d in result["dominant_subparts"]:

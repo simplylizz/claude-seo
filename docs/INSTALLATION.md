@@ -5,6 +5,7 @@
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/)** for running scripts (installs Python 3.14+ automatically if needed)
 - **Git** for cloning the repository
 - **Claude Code CLI** installed and configured
+- **Node.js** on your `PATH`. Every plugin hook in `hooks/hooks.json`, including the PreToolUse security and DataForSEO budget guard, is started through `node`; without it the hooks do not run and tool calls go through unguarded. Any current Node.js release runs the hooks; extensions that install an MCP server or Unlighthouse require Node.js 22 or newer
 
 ## Quick Install
 
@@ -68,6 +69,12 @@ brew install uv
 # Linux / macOS (without Homebrew)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
+
+Chromium runs with its sandbox wherever the system can start it. On Ubuntu
+23.10 and later, in most containers and as root it cannot, so pages are
+rendered without the sandbox and a warning says so (`"sandbox": false` in JSON
+results). Set `CLAUDE_SEO_CHROMIUM_REQUIRE_SANDBOX=1` to fail instead. See
+[Troubleshooting](TROUBLESHOOTING.md) for how to enable the sandbox.
 
 ## Installation Paths
 
