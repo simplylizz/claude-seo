@@ -11,8 +11,9 @@ main() {
     # Pin to a specific release tag to prevent silent updates from main.
     # This default MUST be bumped on every release. CI guard
     # (tests/test_manifest_consistency.py) enforces this matches plugin.json.
-    # Override: CLAUDE_SEO_TAG=main bash install.sh
-    REPO_TAG="${CLAUDE_SEO_TAG:-v2.7.1}"
+    # The fork publishes no release tags, so the default is main.
+    # Pin a ref with: CLAUDE_SEO_TAG=<branch-or-tag> bash install.sh
+    REPO_TAG="${CLAUDE_SEO_TAG:-main}"
 
     echo "════════════════════════════════════════"
     echo "║   Claude SEO - Installer             ║"
@@ -85,13 +86,45 @@ main() {
         SOURCE_DIR="${TEMP_DIR}/claude-seo"
     fi
 
+    # Cross-skill reference paths (${CLAUDE_PLUGIN_ROOT}/skills/...) are opened
+    # with the Read tool, and Claude Code substitutes the variable only in plugin
+    # installs. A symlink install therefore links every file except the docs
+    # that carry such a path: those are installed as copies with the path made
+    # absolute (re-run ./install.sh after editing one of them).
+    PLUGIN_SKILLS_TOKEN='${CLAUDE_PLUGIN_ROOT}/skills/'
+    skills_root_esc=$(printf '%s' "${HOME}/.claude/skills/" | sed 's/[#&\\]/\\&/g')
+    has_token() {  # file or directory holding a .md with the token
+        grep -rqF --include='*.md' "${PLUGIN_SKILLS_TOKEN}" "$1" 2>/dev/null
+    }
+    rewrite_copy() {  # src dst: copy a doc with the cross-skill path made absolute
+        sed -e "s#\${CLAUDE_PLUGIN_ROOT}/skills/#${skills_root_esc}#g" "$1" > "$2"
+    }
+    link_tree() {  # src dst: symlink, splitting directories that hold token docs
+        local src="${1%/}" dst="$2" child
+        [ -L "${dst}" ] && rm -f "${dst}"
+        if [ -d "${src}" ] && has_token "${src}"; then
+            rm -rf "${dst}"
+            mkdir -p "${dst}"
+            for child in "${src}/"* "${src}/".[!.]*; do
+                [ -e "${child}" ] || continue
+                link_tree "${child}" "${dst}/$(basename "${child}")"
+            done
+        elif [ -f "${src}" ] && [ "${src%.md}" != "${src}" ] && has_token "${src}"; then
+            rm -f "${dst}"
+            rewrite_copy "${src}" "${dst}"
+        else
+            rm -rf "${dst}" 2>/dev/null || true
+            ln -sf "${src}" "${dst}"
+        fi
+    }
+
     # Helper: symlink (local) or copy (remote)
     install_item() {
         local src="$1" dst="$2"
         # Remove stale symlinks so cp doesn't write through them into the repo
         [ -L "${dst}" ] && rm -f "${dst}"
         if [ -n "${LOCAL_REPO}" ]; then
-            ln -sf "${src}" "${dst}"
+            link_tree "${src}" "${dst}"
         else
             cp -rf "${src}" "${dst}"
         fi
@@ -112,8 +145,7 @@ main() {
             # Remove stale symlinks so cp doesn't write through them
             [ -L "${target}" ] && rm -f "${target}"
             if [ -n "${LOCAL_REPO}" ]; then
-                rm -rf "${target}" 2>/dev/null || true
-                ln -sf "${skill_dir%/}" "${target}"
+                link_tree "${skill_dir}" "${target}"
             else
                 mkdir -p "${target}"
                 cp -rf "${skill_dir}"* "${target}/"
@@ -168,8 +200,7 @@ main() {
                     target="${HOME}/.claude/skills/${ext_skill_name}"
                     [ -L "${target}" ] && rm -f "${target}"
                     if [ -n "${LOCAL_REPO}" ]; then
-                        rm -rf "${target}" 2>/dev/null || true
-                        ln -sf "${ext_skill%/}" "${target}"
+                        link_tree "${ext_skill}" "${target}"
                     else
                         mkdir -p "${target}"
                         cp -rf "${ext_skill}"* "${target}/"
@@ -210,10 +241,9 @@ main() {
     # back to ~/.claude/skills/seo via ${CLAUDE_PLUGIN_ROOT:-...}, but
     # cross-skill reference paths are opened with the Read tool, which does not
     # expand variables, so rewrite ${CLAUDE_PLUGIN_ROOT}/skills/ to the absolute
-    # skills directory in the files this install copied. Symlink installs point
-    # at the repo and are left untouched.
+    # skills directory in the files this install copied. (Symlink installs got
+    # rewritten copies of those docs from link_tree above.)
     if [ -z "${LOCAL_REPO}" ]; then
-        skills_root_esc=$(printf '%s' "${HOME}/.claude/skills/" | sed 's/[#&\\]/\\&/g')
         rewrite_doc() {
             local doc="$1" temp_doc="$1.claude-seo-tmp"
             sed -e "s#\${CLAUDE_PLUGIN_ROOT}/skills/#${skills_root_esc}#g" "${doc}" > "${temp_doc}"
