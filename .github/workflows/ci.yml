@@ -97,11 +97,10 @@ jobs:
     permissions:
       contents: read
     strategy:
-      # Report both legs independently; a failure on one platform should not
-      # hide the result on the other.
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # Windows is not supported in this fork (see CLAUDE.md).
+        os: [macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,9 +112,7 @@ jobs:
           python-version: "3.14"
 
       - name: Run pytest
-        # The whole suite, not a hand-picked subset. The tests that assert
-        # POSIX mode bits (the executable bit, chmod 0o600/0o644) skip on
-        # Windows via os.name; everything else must hold on every platform.
+        # The whole suite, not a hand-picked subset.
         env:
           CLAUDE_SEO_NETWORK_TESTS: "1"
           GH_TOKEN: ${{ github.token }}
@@ -131,10 +128,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Windows is not supported in this fork (see CLAUDE.md).
+        os: [ubuntu-latest, macos-latest]
     # GitHub's Ubuntu runners block unprivileged user namespaces, so Chromium's
     # sandbox cannot start there and the Linux leg exercises the automatic
-    # fallback in browser_proxy.py. Windows and macOS run sandboxed.
+    # fallback in browser_proxy.py. macOS runs sandboxed.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

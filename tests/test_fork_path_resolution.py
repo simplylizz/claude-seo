@@ -36,6 +36,7 @@ def test_session_start_hook_is_registered() -> None:
 
 
 @NEEDS_NODE
+@NEEDS_POSIX
 def test_export_hook_writes_a_shell_safe_export(tmp_path: Path) -> None:
     env_file = tmp_path / "env.sh"
     root = "/opt/claude plugins/it's here"
