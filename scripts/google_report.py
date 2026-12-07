@@ -81,6 +81,29 @@ except (ImportError, OSError, RuntimeError) as exc:
     matplotlib = plt = mpatches = np = None
     _CHART_IMPORT_ERROR = exc
 
+
+def _add_macos_library_dirs() -> None:
+    """Let WeasyPrint find Homebrew/MacPorts Pango and GObject on macOS.
+
+    WeasyPrint loads these through cffi, which falls back to
+    ctypes.util.find_library. That only searches ctypes' fallback list, which
+    lacks /opt/homebrew/lib (Apple Silicon Homebrew) and /opt/local/lib
+    (MacPorts). Homebrew's own Python patches them in; the standalone Python
+    builds uv downloads do not, so the import failed there.
+    """
+    if sys.platform != "darwin":
+        return
+    try:
+        from ctypes.macholib import dyld
+    except ImportError:
+        return
+    for libdir in ("/opt/homebrew/lib", "/opt/local/lib"):
+        if os.path.isdir(libdir) and libdir not in dyld.DEFAULT_LIBRARY_FALLBACK:
+            dyld.DEFAULT_LIBRARY_FALLBACK.append(libdir)
+
+
+_add_macos_library_dirs()
+
 # WeasyPrint prints a multi-line install banner to sys.stdout before raising
 # OSError when native Pango/GObject libraries are missing (for example on fresh
 # macOS/Windows runners). Redirect stdout during import so `--json` CLI output

@@ -231,6 +231,7 @@ claude-seo/
 - Test with `uv run pytest` after changes (if applicable)
 - **Never install npm packages globally** (`npm install -g`). Use `npx <package>` to run Node.js CLI tools on demand (e.g., `npx lighthouse URL --output json`).
 - **Translations (`translations/`) are not maintained in this fork.** They come from upstream and may contain outdated instructions (e.g., bare `python3`/`pip` instead of `uv run`). Do not update or fix them: they will be overwritten on the next upstream merge anyway.
+- **Windows is not supported in this fork.** The `*.ps1` installers and Windows notes in docs come from upstream and are kept only to avoid merge conflicts; they are untested and may lag the uv conversion. Do not port fork changes to them or fix them.
 
 ## Security Rules
 
